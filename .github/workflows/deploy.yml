@@ -31,9 +31,15 @@ jobs:
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
       - run: node --test tests/logic.test.mjs
-      - name: Try the rules on real prices, without publishing
+      - name: Build with real prices and open the app in a browser, without publishing
         if: github.event_name == 'pull_request'
-        run: python -m engine.build --check
+        env:
+          BROWSER_CHANNEL: chrome
+        run: |
+          export APP_PASSPHRASE="$(openssl rand -hex 16)"
+          pip install -q playwright
+          python -m engine.build --out build/site
+          python tests/browser_check.py build/site
       - name: Build the locked app with the latest prices
         if: github.event_name != 'pull_request'
         env:
