@@ -191,7 +191,7 @@ const today = h("section", { id: "today" });
 function drawToday() {
   const act = (signal) => data.stocks.filter((s) => s.signal === signal).sort((a, b) => b.momentum - a.momentum);
   const buys = act("BUY"), sells = act("SELL");
-  today.replaceChildren(
+  today.replaceChildren(...[
     h("h2", {}, "What to do today"),
     h("p", { class: "muted" }, data.market_up
       ? `${data.market.name} is above its ${data.rules.slow_ma}-day average, so new buys are allowed.`
@@ -199,7 +199,8 @@ function drawToday() {
     buys.length + sells.length
       ? h("div", { class: "grid" }, sells.map(actionCard), buys.map(actionCard))
       : h("div", { class: "card" }, h("h3", {}, "Nothing to buy or sell today"), h("p", { class: "muted" }, "No stock met the rules at the last close. Waiting is a normal result: these rules usually act a few times a month.")),
-    buys.length > 1 && h("p", { class: "small muted", style: "margin-top:12px" }, `Strongest first. The rules hold at most ${data.portfolio.max_positions} stocks at a time, so skip buys once you are full or out of cash.`));
+    buys.length > 1 && h("p", { class: "small muted", style: "margin-top:12px" }, `Strongest first. The rules hold at most ${data.portfolio.max_positions} stocks at a time, so skip buys once you are full or out of cash.`),
+  ].filter(Boolean));
 }
 
 /** Finished trades, what they add up to, and room to write what was learned. */

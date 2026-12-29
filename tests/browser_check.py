@@ -37,5 +37,7 @@ with sync_playwright() as p:
         page.wait_for_selector("dialog[open] svg path")
         page.click("dialog button:text('Close')")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
+    words = page.inner_text("main").split()
+    assert not {"false", "undefined", "null", "NaN", "[object"} & set(words), "stray code text on the page"
     assert not errors, errors
     print(f"The app opened and showed {rows.count()} stocks, each with its chart.")
