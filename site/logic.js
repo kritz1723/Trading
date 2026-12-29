@@ -36,6 +36,21 @@ export function holdingAdvice(stock) {
   return { signal: "HOLD", label: "Hold", text: "Keep it while the daily close stays above the stop." };
 }
 
+/** The stocks whose daily range narrowed the most, tightest first. */
+export function tightest(stocks, count) {
+  return stocks.filter((s) => s.narrow).sort((a, b) => b.narrow.tighter - a.narrow.tighter || a.name.localeCompare(b.name)).slice(0, count);
+}
+
+/** The stock a typed or picked text means: its exact symbol or name, or the only one that contains it. */
+export function findStock(text, stocks) {
+  const wanted = text.trim().toLowerCase();
+  if (!wanted) return null;
+  const exact = stocks.find((s) => [s.symbol, s.name, `${s.name} (${s.symbol})`].some((t) => t.toLowerCase() === wanted));
+  if (exact) return exact;
+  const near = stocks.filter((s) => `${s.name} ${s.symbol}`.toLowerCase().includes(wanted));
+  return near.length === 1 ? near[0] : null;
+}
+
 /** Whole days between the last price date and now. */
 export function daysOld(asOf, now = new Date()) {
   return Math.floor((now - new Date(`${asOf}T00:00:00Z`)) / 86400000);

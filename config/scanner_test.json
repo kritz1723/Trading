@@ -1,0 +1,67 @@
+{
+ "stocks": 270,
+ "round_trip_cost": 0.00423,
+ "horizons": [
+  {
+   "days": 5,
+   "usual": 0.002394,
+   "listed": {
+    "gain": 0.002813,
+    "extra": 0.000437,
+    "t": 3.29663,
+    "first_half": 0.000663,
+    "second_half": 0.000211
+   },
+   "top": {
+    "gain": 0.002941,
+    "extra": 0.000565,
+    "t": 1.370475,
+    "first_half": 0.001575,
+    "second_half": -0.000446
+   },
+   "move_size": 0.981806
+  },
+  {
+   "days": 10,
+   "usual": 0.006814,
+   "listed": {
+    "gain": 0.00703,
+    "extra": 0.000227,
+    "t": 1.632797,
+    "first_half": 0.00021,
+    "second_half": 0.000244
+   },
+   "top": {
+    "gain": 0.006863,
+    "extra": 5.9e-05,
+    "t": 0.071719,
+    "first_half": 0.001089,
+    "second_half": -0.00097
+   },
+   "move_size": 0.98746
+  },
+  {
+   "days": 20,
+   "usual": 0.015751,
+   "listed": {
+    "gain": 0.015995,
+    "extra": 0.000229,
+    "t": 1.157547,
+    "first_half": 0.000417,
+    "second_half": 4.1e-05
+   },
+   "top": {
+    "gain": 0.016875,
+    "extra": 0.001109,
+    "t": 0.854702,
+    "first_half": 0.002662,
+    "second_half": -0.000443
+   },
+   "move_size": 0.998407
+  }
+ ],
+ "from": "2017-01-11",
+ "to": "2026-11-27",
+ "listings": 295293,
+ "share_listed": 0.488528
+}

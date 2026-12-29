@@ -1,6 +1,6 @@
 # Trade signals
 
-A small app that suggests which Nifty 50 stocks to buy, hold or sell, at what price to get out, and how many shares fit a set risk limit. It comes with a practice account that uses pretend money. It never places orders.
+A small app that suggests which Nifty 50 stocks to buy, hold or sell, at what price to get out, and how many shares fit a set risk limit. It also has your own watchlists, a scanner for stocks whose daily range is narrowing, and a practice account with pretend money. It never places orders.
 
 ## How it works
 
@@ -22,9 +22,13 @@ Optional: add a second secret, `ANTHROPIC_API_KEY`, to get Claude's second opini
 
 ## Change it
 
-`config/settings.json` holds the rules, risk limits, charges and market. `config/universe.csv` lists the stocks. For another market, change both. Charges are entered as percentages of trade value.
+`config/settings.json` holds the rules, risk limits, charges and market. `config/universe.csv` lists the stocks that get Buy and Sell suggestions. `config/watch.csv` lists about 220 more that can only be scanned and put on a watchlist: add a line with the NSE symbol, name and sector to include another. For another market, change both. Charges are entered as percentages of trade value.
 
 The Nifty 50 changes twice a year, at the end of March and September, so update the list then.
+
+## The narrowing range scanner
+
+It lists stocks whose high-to-low range for the day is more than 10% below the average of the nine days before. It is a list to look at, not a reason to buy. On past prices since January 2017, listed stocks did about as well as all the others, and the moves that followed were no bigger than usual. `python -m engine.scanner` repeats the test and rewrites `config/scanner_test.json`, which the app shows.
 
 ## Run it yourself
 
@@ -38,7 +42,7 @@ python -m http.server -d build/site
 
 ## Good to know
 
-- This repository and the page are public, so real prices and suggestions are only published locked with your passphrase. Your money, goal and trades stay in your own browser. Never commit passwords or broker keys.
+- This repository and the page are public, so real prices and suggestions are only published locked with your passphrase. Your money, goal, trades and watchlists stay in your own browser. Never commit passwords or broker keys.
 - Keep the passphrase to yourself. In India, giving the public stock suggestions needs SEBI registration, and [SEBI says](https://www.sebi.gov.in/sebi_data/attachdocs/nov-2024/1730717924773.pdf) offering paper trading on listed companies' prices to the public breaks its rules. This app is for your own use.
 - Suggestions are rule-based, not advice, and can lose money. The backtest uses today's index members, which flatters its results.
 - GitHub pauses scheduled runs after 60 days without repository activity. The Actions tab has a button to turn them back on.

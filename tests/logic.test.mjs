@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { account, buyTotal, daysOld, goalCheck, holdingAdvice, positionSize, sellTotal, weekdaysBetween } from "../site/logic.js";
+import { account, buyTotal, daysOld, findStock, goalCheck, holdingAdvice, positionSize, sellTotal, tightest, weekdaysBetween } from "../site/logic.js";
 import { unlock } from "../site/unlock.js";
 
 const portfolio = { risk_per_trade: 0.01, max_position_weight: 0.15 };
@@ -53,4 +53,18 @@ test("the browser opens what the engine locked, and only with the right passphra
   assert.ok(!JSON.stringify(box).includes("price"));
   assert.deepEqual(await unlock(box, "correct horse battery"), { price: "₹100" });
   await assert.rejects(unlock(box, "wrong horse battery"));
+});
+
+test("a typed stock is matched only when it is clear which one is meant", () => {
+  const stocks = [{ symbol: "PNB", name: "Punjab National Bank" }, { symbol: "PNBHOUSING", name: "PNB Housing Finance" }, { symbol: "TCS", name: "TCS" }];
+  assert.equal(findStock("pnb", stocks).symbol, "PNB");
+  assert.equal(findStock("PNB Housing Finance (PNBHOUSING)", stocks).symbol, "PNBHOUSING");
+  assert.equal(findStock("punjab", stocks).symbol, "PNB");
+  assert.equal(findStock("n", stocks), null);
+  assert.equal(findStock("  ", stocks), null);
+});
+
+test("the scanner shows the tightest stocks first", () => {
+  const stock = (name, tighter) => ({ name, narrow: tighter && { tighter } });
+  assert.deepEqual(tightest([stock("a", 0.2), stock("b", null), stock("c", 0.6), stock("d", 0.4)], 2).map((s) => s.name), ["c", "d"]);
 });

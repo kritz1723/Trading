@@ -29,15 +29,39 @@ with sync_playwright() as p:
     page.fill("input[type=password]", os.environ["APP_PASSPHRASE"])
     page.click("button:text('Open')")
     page.wait_for_selector("#record", timeout=20000)
-    for section in ("today", "goal", "account", "stocks", "record"):
+    for section in ("today", "watch", "scanner", "goal", "account", "stocks", "record"):
         assert page.locator(f"#{section}").bounding_box()["height"] > 80, f"{section} is empty"
     rows = page.locator("#stocks tbody tr")
     for i in range(rows.count()):
         rows.nth(i).locator("button").click()
         page.wait_for_selector("dialog[open] svg path")
         page.click("dialog button:text('Close')")
+    # A watchlist has to survive a reload, and unknown names must not be added.
+    page.fill("#watch input[list]", "no such company")
+    page.click("#watch button:text-is('Add')")
+    assert "No single match" in page.inner_text("#watch [role=status]")
+    options = page.locator("#every-stock option")
+    for i in (0, options.count() - 1):
+        page.fill("#watch input[list]", options.nth(i).get_attribute("value"))
+        page.click("#watch button:text-is('Add')")
+    page.reload()
+    page.wait_for_selector("#watch tbody tr")
+    assert page.locator("#watch tbody tr").count() == 2, "the watchlist was not saved"
+    page.click("#watch summary")
+    page.fill("#watch input[maxlength]", "Second")
+    page.click("#watch button:text('Create')")
+    page.click("#watch summary")
+    page.click("#watch button:text('Delete Second')")
+    page.locator("#watch tbody button:text('Remove')").first.click()
+    assert page.locator("#watch tbody tr").count() == 1
+    listed = page.locator("#scanner > .card tbody tr")
+    for i in range(listed.count()):
+        listed.nth(i).locator("button").first.click()
+        page.wait_for_selector("dialog[open] svg path")
+        page.click("dialog button:text('Close')")
+    page.click("#scanner summary")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page scrolls sideways"
     words = page.inner_text("main").split()
     assert not {"false", "undefined", "null", "NaN", "[object"} & set(words), "stray code text on the page"
     assert not errors, errors
-    print(f"The app opened and showed {rows.count()} stocks, each with its chart.")
+    print(f"The app opened and showed {rows.count()} stocks, each with its chart, {options.count()} to watch and {listed.count()} narrowing.")

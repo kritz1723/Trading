@@ -8,6 +8,7 @@
     "benchmark": "^NSEI",
     "symbol_suffix": ".NS",
     "universe_file": "config/universe.csv",
+    "watch_file": "config/watch.csv",
     "history_years": 10
   },
   "strategy": {

@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from engine import backtest, build, data, lock, opinion, strategy
+from engine import backtest, build, data, lock, opinion, scanner, strategy
 from engine.sample import invent
 
 SETTINGS = json.loads((Path(__file__).parent.parent / "config/settings.json").read_text())
@@ -147,3 +147,43 @@ def test_real_prices_are_never_written_unlocked(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         build.main()
     assert not (tmp_path / "site").exists()
+
+
+def ranges(sizes):
+    index = pd.bdate_range("2024-01-01", periods=len(sizes))
+    size = np.asarray(sizes, float)
+    return pd.DataFrame({"Open": 100.0, "High": 100 + size / 2, "Low": 100 - size / 2, "Close": 100.0}, index=index)
+
+
+def test_scanner_lists_only_a_clearly_narrower_day():
+    assert scanner.latest(ranges([10] * 9 + [5])) == {"tighter": 0.5, "quiet_days": 1}
+    assert scanner.latest(ranges([10] * 7 + [5, 5, 5]))["quiet_days"] == 3
+    assert scanner.latest(ranges([10] * 9 + [9.5])) is None
+    assert scanner.latest(ranges([10] * 8 + [5])) is None  # too little history
+    assert scanner.latest(ranges([0] * 10)) is None
+
+
+def test_scanner_replay_finds_an_edge_only_when_there_is_one():
+    prices = invent([f"S{i}" for i in range(40)], days=700)
+    plain = scanner.replay(prices, 0.004)["horizons"][0]["listed"]
+    assert abs(plain["t"]) < 3
+    # Plant a jump two days after each narrow day: the replay has to notice it.
+    for frame in prices.values():
+        narrow = (scanner.narrowing(frame)["tighter"] > scanner.TIGHTER_BY).shift(2, fill_value=False)
+        frame[["Open", "High", "Low", "Close"]] = frame.mul((1 + 0.01 * narrow).cumprod(), axis=0)
+    assert scanner.replay(prices, 0.004)["horizons"][0]["listed"]["t"] > 10
+
+
+def test_watched_stocks_get_facts_but_no_signal():
+    prices = invent(["A.NS", "W.NS", "^NSEI"])
+    info = lambda s: {"symbol": s, "name": s, "sector": "Test"}
+    result = build.assemble(prices, [info("A")], SETTINGS, watched=[info("W"), info("GONE")])
+    assert [w["symbol"] for w in result["watched"]] == ["W"]
+    assert not {"signal", "stop", "buy_above"} & set(result["watched"][0])
+    assert len(result["watched"][0]["chart"]["close"]) == len(result["watched_dates"])
+    json.dumps(result, allow_nan=False)
+
+
+def test_stock_lists_do_not_overlap():
+    both = [u["symbol"] for u in build.load_universe(SETTINGS["market"], watch=True)]
+    assert len(both) == len(set(both)) > 200
