@@ -13,13 +13,13 @@ from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 ROUNDS = 600_000
-SHORTEST = 16
 
 
 def lock(text: str, passphrase: str) -> dict:
-    # Anyone can download the locked file and guess offline, so short ones are refused.
-    if len(passphrase) < SHORTEST:
-        raise ValueError(f"APP_PASSPHRASE must have at least {SHORTEST} characters. Four or five random words work well.")
+    # Any length is accepted. Anyone can download the locked file and guess offline,
+    # so README.md recommends a long passphrase.
+    if not passphrase:
+        raise ValueError("The passphrase is empty.")
     salt, nonce = os.urandom(16), os.urandom(12)
     key = PBKDF2HMAC(SHA256(), 32, salt, ROUNDS).derive(passphrase.encode())
     sealed = AESGCM(key).encrypt(nonce, text.encode(), None)

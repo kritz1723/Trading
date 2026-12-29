@@ -136,9 +136,9 @@ def test_a_bad_reply_from_claude_leaves_the_suggestions_alone(client):
     assert stock == buy_stock()
 
 
-def test_short_passphrases_are_refused():
+def test_an_empty_passphrase_is_refused():
     with pytest.raises(ValueError):
-        lock.lock("{}", "password")
+        lock.lock("{}", "")
 
 
 def test_real_prices_are_never_written_unlocked(tmp_path, monkeypatch):
