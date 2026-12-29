@@ -14,7 +14,7 @@ The flow follows the video this was built from: prices, then Python rules, then 
 
 ## Turn it on (once)
 
-1. **Settings → Secrets and variables → Actions → New repository secret.** Name it `APP_PASSPHRASE` and enter at least 16 characters, such as five random words. You type the same words to open the app.
+1. **Settings → Secrets and variables → Actions → New repository secret.** Name it `APP_PASSPHRASE` and choose a passphrase. You type the same one to open the app. A short one is fine for a quick test, but anyone can download the locked file and guess, so use at least 16 characters, such as five random words, for real use.
 2. **Settings → Pages.** Set **Source** to **GitHub Actions**.
 3. Merge to `main`, or run the workflow from the **Actions** tab.
 
