@@ -1,10 +1,10 @@
-import { TRADING_DAYS, account, buyTotal, daysOld, goalCheck, holdingAdvice, positionSize, sellTotal, weekdaysBetween } from "./logic.js";
+import { TRADING_DAYS, account, buyTotal, daysOld, findStock, goalCheck, holdingAdvice, positionSize, sellTotal, tightest, weekdaysBetween } from "./logic.js";
 import { unlock } from "./unlock.js";
 
 const main = document.getElementById("main");
 const dialog = document.getElementById("detail");
 const WORDS = { BUY: "Buy", SELL: "Sell", HOLD: "Hold", WAIT: "Wait" };
-let data, money, whole, bySymbol;
+let data, money, whole, bySymbol, everyStock;
 const view = { filter: "ALL", search: "", sort: "signal", down: false };
 
 function h(tag, props = {}, ...children) {
@@ -20,7 +20,7 @@ function h(tag, props = {}, ...children) {
 }
 
 // Browsers can refuse storage (private windows), so the app must work without it.
-const memory = { goal: 1500, capital: 100000, open: [], closed: [], started: null };
+const memory = { goal: 1500, capital: 100000, open: [], closed: [], started: null, lists: [{ name: "My watchlist", symbols: [] }], list: 0 };
 try {
   Object.assign(memory, JSON.parse(localStorage.getItem("trade-signals") || "{}"));
 } catch { /* start fresh */ }
@@ -302,31 +302,118 @@ function drawList() {
     } }, label));
     return th;
   });
-  list.replaceChildren(h("h2", {}, "All stocks"), h("p", { class: "muted" }, "Tap a stock for its chart and levels."),
+  list.replaceChildren(h("h2", {}, `${data.market.name} stocks`), h("p", { class: "muted" }, "Tap a stock for its chart and levels."),
     h("div", { class: "filters" }, filters, h("input", { type: "search", placeholder: "Search name or sector", "aria-label": "Search stocks", oninput: (e) => { view.search = e.target.value; refresh(); } })),
     count, h("div", { class: "card scroll", style: "padding:4px 8px" }, h("table", {}, h("thead", {}, h("tr", {}, heads)), body)));
   refresh();
+}
+
+function listButton(stock) {
+  const current = currentList(), button = h("button", { type: "button", onclick: () => {
+    const at = current.symbols.indexOf(stock.symbol);
+    if (at < 0) current.symbols.push(stock.symbol); else current.symbols.splice(at, 1);
+    save(); drawWatch(); label();
+  } });
+  const label = () => { button.textContent = current.symbols.includes(stock.symbol) ? `Remove from ${current.name}` : `Add to ${current.name}`; };
+  label();
+  return button;
 }
 
 function showStock(stock) {
   const c = stock.chart, close = () => dialog.close();
   dialog.replaceChildren(
     h("div", { class: "head" }, h("div", {}, h("h2", { id: "detail-title" }, stock.name), h("p", { class: "muted small" }, `${stock.symbol} · ${stock.sector} · close on ${day(stock.date)}`)), h("button", { type: "button", onclick: close }, "Close")),
-    h("p", {}, tag(stock.signal), " ", stock.reason),
+    h("p", {}, badge(stock), " ", stock.reason ?? `The Buy and Sell rules are only tested on ${data.market.name} stocks, so there is no suggestion here.`),
     h("dl", {},
       pair("Last close", h("span", {}, `${money.format(stock.close)} `, moved(stock.change))),
+      stock.narrow && pair("Day's range", `${narrowText(stock)} narrower than usual`),
       stock.stop != null && pair("Stop", money.format(stock.stop)),
       stock.buy_above != null && pair(`${data.rules.breakout_days}-day high to beat`, money.format(stock.buy_above)),
       stock.since && pair("Buy signal", `${day(stock.since)} at ${money.format(stock.since_price)}`),
       stock.signal === "BUY" && sizeRows(stock)),
-    lineChart(c.dates, [
+    listButton(stock),
+    lineChart(c.dates ?? data.watched_dates, [
       { name: "Close", values: c.close, color: "var(--s1)" },
-      { name: "Stop", values: c.stop, color: "var(--s2)" },
-      { name: `${data.rules.slow_ma}-day average`, values: c.average, color: "var(--s3)" },
-    ], (v) => v.toLocaleString(data.market.locale, { maximumFractionDigits: 0 }), `${stock.name} price, stop and average`));
+      ...(c.stop ? [{ name: "Stop", values: c.stop, color: "var(--s2)" }] : []),
+      ...(c.average.some((v) => v != null) ? [{ name: `${data.rules.slow_ma}-day average`, values: c.average, color: "var(--s3)" }] : []),
+    ], (v) => v.toLocaleString(data.market.locale, { maximumFractionDigits: 0 }), `${stock.name} price history`));
   dialog.showModal();
 }
 dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+
+/** Signal for tested stocks. The others only ever say that they are for watching. */
+const badge = (stock) => (stock.signal ? tag(stock.signal) : tag("WATCH", "Watch only"));
+const narrowText = (stock) => (stock.narrow ? `${Math.round(stock.narrow.tighter * 100)}%` : "–");
+
+function stockTable(stocks, last) {
+  return h("div", { class: "card scroll", style: "padding:4px 8px" }, h("table", {},
+    h("thead", {}, h("tr", {}, ["Stock", "Last close", "Day"].map((t) => h("th", { scope: "col" }, t)), h("th", { scope: "col", class: "wide" }, "6 months"), h("th", { scope: "col" }, last ? "" : "Narrower by"))),
+    h("tbody", {}, stocks.map((s) => h("tr", {},
+      h("td", {}, opener(s), s.stale && h("span", { class: "small muted" }, " (old price)")),
+      h("td", {}, money.format(s.close)), h("td", {}, moved(s.change)), h("td", { class: "wide" }, moved(s.momentum)),
+      h("td", {}, last ? last(s) : narrowText(s)))))));
+}
+
+const watch = h("section", { id: "watch" });
+function currentList() {
+  if (!memory.lists.length) memory.lists.push({ name: "My watchlist", symbols: [] });
+  memory.list = Math.min(memory.list, memory.lists.length - 1);
+  return memory.lists[memory.list];
+}
+function drawWatch(message = "") {
+  const current = currentList();
+  const again = (text) => { save(); drawWatch(text); };
+  const stocks = current.symbols.map((s) => everyStock.get(s)).filter(Boolean);
+  const gone = current.symbols.filter((s) => !everyStock.has(s));
+  const remove = (symbol, name) => h("button", { type: "button", "aria-label": `Remove ${name} from ${current.name}`, onclick: () => { current.symbols.splice(current.symbols.indexOf(symbol), 1); again(`${name} removed.`); } }, "Remove");
+  const pick = h("input", { list: "every-stock", required: true, autocomplete: "off", placeholder: "Name or symbol" });
+  const title = h("input", { required: true, maxlength: "30", placeholder: "e.g. Banks" });
+  watch.replaceChildren(...[
+    h("h2", {}, "Your watchlists"),
+    h("p", { class: "muted" }, `Stocks you want to keep an eye on. They are saved only on this device. You can choose from ${everyStock.size} stocks.`),
+    h("div", { class: "filters", role: "group", "aria-label": "Watchlists" }, memory.lists.map((l, i) => h("button", { type: "button", "aria-pressed": String(i === memory.list), onclick: () => { memory.list = i; again(); } }, `${l.name} (${l.symbols.length})`))),
+    h("form", { class: "fields", onsubmit: (e) => {
+      e.preventDefault();
+      const stock = findStock(pick.value, [...everyStock.values()]);
+      if (!stock) return drawWatch(`No single match for “${pick.value}”. Pick one from the suggestions. If it is not there, the app does not have its prices yet.`);
+      if (current.symbols.includes(stock.symbol)) return drawWatch(`${stock.name} is already in this list.`);
+      current.symbols.push(stock.symbol);
+      again(`${stock.name} added.`);
+    } }, h("label", {}, `Add a stock to ${current.name}`, pick), h("button", { class: "primary" }, "Add")),
+    h("datalist", { id: "every-stock" }, [...everyStock.values()].map((s) => h("option", { value: `${s.name} (${s.symbol})` }))),
+    h("p", { class: "small", role: "status" }, message),
+    stocks.length ? stockTable(stocks, (s) => remove(s.symbol, s.name)) : h("p", { class: "muted" }, "This list is empty."),
+    gone.map((s) => h("p", { class: "small muted" }, `No prices today for ${s}. `, remove(s, s))),
+    h("details", {}, h("summary", {}, "Add or delete a watchlist"),
+      h("form", { class: "fields", onsubmit: (e) => {
+        e.preventDefault();
+        const name = title.value.trim();
+        if (!name) return;
+        memory.list = memory.lists.push({ name, symbols: [] }) - 1;
+        again(`${name} created.`);
+      } }, h("label", {}, "New watchlist name", title), h("button", {}, "Create")),
+      memory.lists.length > 1 && (current.symbols.length
+        ? h("p", { class: "small muted" }, `To delete ${current.name}, remove its stocks first.`)
+        : h("button", { type: "button", onclick: () => { memory.lists.splice(memory.list, 1); memory.list = 0; again(`${current.name} deleted.`); } }, `Delete ${current.name}`))),
+  ].flat().filter(Boolean));
+}
+
+function scannerSection() {
+  const { test, shown, tighter_by } = data.scanner, all = [...everyStock.values()];
+  const count = all.filter((s) => s.narrow).length, rows = tightest(all, shown), week = test.horizons[0];
+  return h("section", { id: "scanner" }, h("h2", {}, "Narrowing range scanner"),
+    h("p", { class: "muted" }, "Stocks that moved much less than usual on the last day."),
+    h("p", { class: "notice" }, h("strong", {}, "A list to look at, not a reason to buy. "),
+      `On past prices, listed stocks averaged ${percent(week.listed.gain, 2)} over the next ${week.days} trading days, against ${percent(week.usual, 2)} for all stocks. The gap is far smaller than the roughly ${(test.round_trip_cost * 100).toFixed(1)}% it costs to buy and sell.`),
+    rows.length ? stockTable(rows) : h("p", { class: "muted" }, "No stock narrowed enough on the last day."),
+    h("p", { class: "small muted", style: "margin-top:12px" }, `The ${rows.length} narrowest of ${count} that qualified, out of ${all.length} stocks.`),
+    h("details", {}, h("summary", {}, "How the scanner was tested"),
+      h("p", {}, `A stock qualifies when its high-to-low range for the day is more than ${tighter_by * 100}% smaller than its average over the nine days before. The test covers ${test.stocks} stocks from ${day(test.from)} to ${day(test.to)}. Each listed stock is bought at the next day's opening price and compared with all the stocks on the same day, before charges.`),
+      h("div", { class: "scroll" }, h("table", {},
+        h("thead", {}, h("tr", {}, ["Trading days held", "All stocks", "Listed", `Narrowest ${shown}`, "Moves vs usual"].map((t) => h("th", { scope: "col" }, t)))),
+        h("tbody", {}, test.horizons.map((r) => h("tr", {}, h("td", {}, `${r.days}`), h("td", {}, percent(r.usual, 2)), h("td", {}, percent(r.listed.gain, 2)), h("td", {}, percent(r.top.gain, 2)), h("td", {}, `${Math.round(r.move_size * 100)}%`)))))),
+      h("p", { style: "margin-top:12px" }, `The idea behind this scanner is that a quiet stock is about to make a big move. The last column shows that did not happen: the moves that followed were about the usual size. The rule also picks ${Math.round(test.share_listed * 100)}% of stocks on a normal day, so being listed is common.`)));
+}
 
 function recordSection() {
   const t = data.backtest, r = t.results, names = { strategy: "These rules", hold_all: "Holding every stock", index: `${data.market.name} index` };
@@ -354,12 +441,13 @@ function render() {
   const old = daysOld(data.as_of);
   document.getElementById("asof").textContent = `${data.market.name} stocks, prices at the close on ${day(data.as_of)}`;
   bySymbol = new Map(data.stocks.map((s) => [s.symbol, s]));
-  drawToday(); drawAccount(); drawList();
+  everyStock = new Map([...data.stocks, ...data.watched].sort((a, b) => a.name.localeCompare(b.name)).map((s) => [s.symbol, s]));
+  drawToday(); drawAccount(); drawList(); drawWatch();
   main.replaceChildren(...[
     data.sample && h("p", { class: "notice bad" }, h("strong", {}, "Sample data. "), "These prices are invented to show how the app works. Do not trade on them."),
     old > 5 && !data.sample && h("p", { class: "notice bad" }, h("strong", {}, "Old prices. "), `The last update was ${old} days ago, so do not act on these suggestions until it refreshes.`),
     data.behind && old <= 5 && h("p", { class: "notice" }, h("strong", {}, "Not the latest close. "), `The latest closing prices were not complete yet, so this uses ${day(data.as_of)}. Check again after the next update before acting.`),
-    today, goalSection(), mine, list, recordSection(),
+    today, watch, scannerSection(), goalSection(), mine, list, recordSection(),
     data.missing.length > 0 && h("p", { class: "small muted" }, `No prices today for: ${data.missing.join(", ")}.`),
   ].filter(Boolean));
   main.append(h("details", {}, h("summary", {}, "Words used here"), h("dl", { class: "words" },

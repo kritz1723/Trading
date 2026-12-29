@@ -34,7 +34,7 @@ def drop_unfinished_session(frame: pd.DataFrame, market: dict, now: datetime | N
     return frame
 
 
-def download(symbols: list[str], market: dict, attempts: int = 4) -> dict[str, pd.DataFrame]:
+def download(symbols: list[str], market: dict, attempts: int = 4, years: int | None = None) -> dict[str, pd.DataFrame]:
     """Fetch split- and dividend-adjusted daily bars, retrying what is missing."""
     import yfinance as yf
 
@@ -47,7 +47,7 @@ def download(symbols: list[str], market: dict, attempts: int = 4) -> dict[str, p
             time.sleep(15 * attempt)
         raw = yf.download(
             missing,
-            period=f"{market['history_years']}y",
+            period=f"{years or market['history_years']}y",
             interval="1d",
             auto_adjust=True,
             group_by="ticker",
