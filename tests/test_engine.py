@@ -85,13 +85,19 @@ def test_todays_bar_is_ignored_until_the_market_closes():
     assert len(data.drop_unfinished_session(frame, SETTINGS["market"], after)) == 3
 
 
-def test_refuses_to_publish_on_thin_or_old_data():
+def test_steps_back_together_when_the_newest_close_is_incomplete():
     prices = {"^NSEI": bars([1, 2, 3]), "A.NS": bars([1, 2, 3]), "B.NS": bars([1, 2])}
-    data.check(prices, ["A.NS"], "^NSEI")
+    whole, behind = data.settle(prices, ["A.NS"], "^NSEI")
+    assert (len(whole["A.NS"]), behind) == (3, False)
+    cut, behind = data.settle(prices, ["A.NS", "B.NS"], "^NSEI")
+    assert ({len(f) for f in cut.values()}, behind) == ({2}, True)
+
+
+def test_refuses_to_publish_on_thin_data():
     with pytest.raises(data.DataError):
-        data.check(prices, ["A.NS", "B.NS"], "^NSEI")
+        data.settle({"^NSEI": bars([1, 2, 3]), "A.NS": bars([1, 2, 3])}, ["A.NS", "B.NS"], "^NSEI")
     with pytest.raises(data.DataError):
-        data.check({"A.NS": bars([1])}, ["A.NS"], "^NSEI")
+        data.settle({"A.NS": bars([1])}, ["A.NS"], "^NSEI")
 
 
 def test_output_is_complete_valid_json():

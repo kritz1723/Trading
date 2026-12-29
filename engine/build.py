@@ -139,7 +139,7 @@ def assemble(prices: dict[str, pd.DataFrame], universe: list[dict], settings: di
 def summary(result: dict) -> str:
     counts = {s: sum(x["signal"] == s for x in result["stocks"]) for s in ("BUY", "SELL", "HOLD", "WAIT")}
     test = result["backtest"]
-    parts = [f"as of {result['as_of']}", f"{len(result['stocks'])} stocks {counts}", f"backtest {test['from']} to {test['to']}"]
+    parts = [f"as of {result['as_of']}{' (a newer close is incomplete)' if result.get('behind') else ''}", f"{len(result['stocks'])} stocks {counts}", f"backtest {test['from']} to {test['to']}"]
     for name, r in test["results"].items():
         parts.append(
             f"{name}: {r['annual_return']:.1%}/yr, worst fall {r['worst_fall']:.1%}, "
@@ -171,12 +171,13 @@ def main() -> None:
     if args.sample:
         from .sample import invent
 
-        prices = invent([*symbols, market["benchmark"]])
+        prices, behind = invent([*symbols, market["benchmark"]]), False
     else:
         prices = data.download([*symbols, market["benchmark"]], market)
-        data.check(prices, symbols, market["benchmark"])
+        prices, behind = data.settle(prices, symbols, market["benchmark"])
 
     result = assemble(prices, universe, settings, args.sample)
+    result["behind"] = behind
     note = ""
     if not args.check:
         if os.environ.get("ANTHROPIC_API_KEY"):

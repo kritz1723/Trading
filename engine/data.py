@@ -64,11 +64,21 @@ def download(symbols: list[str], market: dict, attempts: int = 4) -> dict[str, p
     return found
 
 
-def check(prices: dict[str, pd.DataFrame], symbols: list[str], benchmark: str, minimum: float = 0.9) -> None:
-    """Refuse to publish on thin data. The last good version stays live instead."""
+def settle(prices: dict[str, pd.DataFrame], symbols: list[str], benchmark: str,
+           minimum: float = 0.9, sessions_back: int = 2) -> tuple[dict[str, pd.DataFrame], bool]:
+    """Cut every series at the newest close that nearly all stocks have.
+
+    Yahoo can be late with a day's close for some stocks. Judging those on older
+    prices than the rest would mix two days, so all of them step back together.
+    Returns the prices and whether a newer session was left out. Raises when even
+    the older sessions are thin, so the last good version stays online instead.
+    """
     if benchmark not in prices:
         raise DataError(f"No prices for the benchmark {benchmark}")
-    latest = prices[benchmark].index[-1]
-    fresh = [s for s in symbols if s in prices and prices[s].index[-1] == latest]
-    if len(fresh) < minimum * len(symbols):
-        raise DataError(f"Only {len(fresh)} of {len(symbols)} stocks have prices for {latest:%Y-%m-%d}")
+    sessions = prices[benchmark].index[::-1][: sessions_back + 1]
+    counts = {day: sum(s in prices and day in prices[s].index for s in symbols) for day in sessions}
+    print("Closes per session:", {f"{day:%Y-%m-%d}": f"{n} of {len(symbols)}" for day, n in counts.items()})
+    for day, count in counts.items():
+        if count >= minimum * len(symbols):
+            return {s: f[:day] for s, f in prices.items() if len(f[:day])}, day != sessions[0]
+    raise DataError(f"Too few closes to publish: {max(counts.values())} of {len(symbols)} stocks at best")

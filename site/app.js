@@ -357,6 +357,7 @@ function render() {
   main.replaceChildren(...[
     data.sample && h("p", { class: "notice bad" }, h("strong", {}, "Sample data. "), "These prices are invented to show how the app works. Do not trade on them."),
     old > 5 && !data.sample && h("p", { class: "notice bad" }, h("strong", {}, "Old prices. "), `The last update was ${old} days ago, so do not act on these suggestions until it refreshes.`),
+    data.behind && old <= 5 && h("p", { class: "notice" }, h("strong", {}, "Not the latest close. "), `The latest closing prices were not complete yet, so this uses ${day(data.as_of)}. Check again after the next update before acting.`),
     today, goalSection(), mine, list, recordSection(),
     data.missing.length > 0 && h("p", { class: "small muted" }, `No prices today for: ${data.missing.join(", ")}.`),
   ].filter(Boolean));
