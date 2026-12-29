@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade signals</title>
+<meta name="description" content="Daily buy, sell and hold suggestions from a fixed set of trend rules.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Trade signals</h1>
+    <p id="asof" class="muted">Loading prices…</p>
+  </div>
+  <nav aria-label="Sections">
+    <a href="#today">Today</a><a href="#account">Practice</a><a href="#stocks">All stocks</a><a href="#record">Track record</a>
+  </nav>
+</header>
+<main id="main" aria-live="polite"><div class="skeleton"></div><div class="skeleton"></div></main>
+<footer class="muted">
+  <p>These are rule-based suggestions, not advice, and they can lose money. The app never places orders. Your money, goal and trades are saved only in this browser.</p>
+</footer>
+<dialog id="detail" aria-labelledby="detail-title"></dialog>
+<noscript>This app needs JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
