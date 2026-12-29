@@ -28,6 +28,22 @@
 </footer>
 <dialog id="detail" aria-labelledby="detail-title"></dialog>
 <noscript>This app needs JavaScript.</noscript>
+<script>
+// If the app cannot start or breaks, say so instead of leaving an empty page.
+function showProblem(detail) {
+  document.getElementById("asof").textContent = "Something went wrong";
+  var main = document.getElementById("main"), card = document.createElement("div"), text = document.createElement("p"), button = document.createElement("button");
+  card.className = "card";
+  text.textContent = "The app could not be shown. Reload the page. If it happens again, open it in Chrome and pass on this message: " + detail;
+  button.textContent = "Reload";
+  button.onclick = function () { location.reload(); };
+  card.append(text, button);
+  main.replaceChildren(card);
+}
+addEventListener("error", function (e) { showProblem(e.message || "a file did not load"); }, true);
+addEventListener("unhandledrejection", function (e) { showProblem(String(e.reason)); });
+setTimeout(function () { if (document.querySelector(".skeleton")) showProblem("the app took too long to start"); }, 20000);
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
